@@ -127,7 +127,7 @@ Dónde está cada requisito en el código y por qué se hizo así. Las rutas de 
 
 ## 7. Fase 5: pruebas
 
-- **App:** 141 pruebas JUnit + MockK.
+- **App:** 143 pruebas JUnit + MockK.
   - ViewModels: Auth, Registro, Recuperar, Perfil, Gestión, Equipos, Historial con y sin sesión, NuevaVisita.
   - Repositorios: Visita con DAO en memoria, Equipo, Auth, Clima.
   - Además: sesión, interceptor, `AppException`, validaciones y permisos por perfil.
