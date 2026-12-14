@@ -21,7 +21,7 @@ Aplicación Android (Kotlin + Jetpack Compose) para registrar y verificar visita
 - **Visitas**: registro con equipo, estado del equipo, procedencia, teléfono, responsable, observaciones, foto y GPS. Detalle con todos los datos, completar y eliminar según el perfil.
 - **Modo sin conexión (Room)**: visitas y equipos quedan guardados en el teléfono. Una visita creada sin red queda «Sin enviar» y se envía sola al volver la conexión, sin duplicarse.
 - **Foto con cámara**, **ubicación GPS** con apertura en Google Maps y **temperatura actual** del lugar (API Open-Meteo).
-- **Historial** con pestañas Todas, Completadas y Pendientes.
+- **Historial** con pestañas Todas, Completadas y Pendientes. Se actualiza desde el servidor al abrirlo y al deslizar hacia abajo, así el administrador ve las visitas que registran los técnicos sin reiniciar la app.
 - **Gestión de usuarios** (solo Administrador): crear supervisores, técnicos y vendedores, y activar o desactivar cuentas.
 - **Validación por campo**: cada formulario muestra un ícono y un mensaje de error en el campo que falla. La validación vive en el ViewModel.
 
@@ -134,7 +134,7 @@ La guía paso a paso está en [DESPLIEGUE_EC2.md](DESPLIEGUE_EC2.md): tamaño de
 
 El reporte queda en `app/build/reports/jacoco/coberturaUnitaria/html/index.html`.
 
-- **Lógica de la app** (ViewModels, repositorios, sesión, errores, validaciones, permisos, interceptor y modelos): 98,9 % de líneas y 79,1 % de ramas, con 141 pruebas.
+- **Lógica de la app** (ViewModels, repositorios, sesión, errores, validaciones, permisos, interceptor y modelos): 98,9 % de líneas y 79,3 % de ramas, con 143 pruebas.
 - **Exclusiones**: solo las pantallas Compose, la navegación, `MainActivity`, el código generado (BuildConfig, R, Room `*_Impl`) y las clases que únicamente construyen Room, Retrofit o envuelven `ConnectivityManager`. Estas necesitan un dispositivo y se prueban a mano.
 - **Sin exclusiones** (`.\gradlew.bat coberturaUnitaria -PcoberturaCompleta`): 28,3 % de líneas, porque las pantallas no tienen pruebas instrumentadas.
 

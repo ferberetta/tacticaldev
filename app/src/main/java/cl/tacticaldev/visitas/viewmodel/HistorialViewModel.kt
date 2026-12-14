@@ -85,6 +85,11 @@ class HistorialViewModel(
     val temperatura: StateFlow<TemperaturaVisita?> = _temperatura.asStateFlow()
     private var trabajoTemperatura: Job? = null
 
+    // true mientras se descarga el historial (muestra el indicador de
+    // "deslizar para actualizar").
+    private val _actualizando = MutableStateFlow(false)
+    val actualizando: StateFlow<Boolean> = _actualizando.asStateFlow()
+
     private val _guardado = MutableStateFlow<EstadoGuardado>(EstadoGuardado.Inactivo)
     val guardado: StateFlow<EstadoGuardado> = _guardado.asStateFlow()
 
@@ -135,20 +140,38 @@ class HistorialViewModel(
         _filtro.value = nuevo
     }
 
+    // Vuelve a pedir al servidor visitas y equipos. Se llama al abrir el
+    // historial y al deslizar hacia abajo, para ver lo que registraron
+    // otros usuarios sin reiniciar la app.
+    fun actualizar() {
+        if (sesion != null && sesion.value == null) return
+        cargar()
+    }
+
     fun cargar() {
+        if (_actualizando.value) return
+        _actualizando.value = true
         viewModelScope.launch {
-            cargarEquipos()
             try {
-                // Si quedaron visitas sin enviar (por ejemplo, el servidor estaba
-                // caído aunque hubiera red), se intentan enviar antes de descargar.
-                visitaRepository.sincronizarPendientes(sesion?.value?.rut)
-                visitaRepository.refrescar()
-            } catch (e: Exception) {
-                Log.e("HISTORIAL", "Error al cargar visitas", e)
-                _error.value = when (val error = AppException.desde(e)) {
-                    is AppException.SinConexion -> "Sin conexión con el servidor. Mostrando visitas guardadas."
-                    else -> error.mensajeUsuario
-                }
+                cargarEquipos()
+                descargarVisitas()
+            } finally {
+                _actualizando.value = false
+            }
+        }
+    }
+
+    private suspend fun descargarVisitas() {
+        try {
+            // Si quedaron visitas sin enviar (por ejemplo, el servidor estaba
+            // caído aunque hubiera red), se intentan enviar antes de descargar.
+            visitaRepository.sincronizarPendientes(sesion?.value?.rut)
+            visitaRepository.refrescar()
+        } catch (e: Exception) {
+            Log.e("HISTORIAL", "Error al cargar visitas", e)
+            _error.value = when (val error = AppException.desde(e)) {
+                is AppException.SinConexion -> "Sin conexión con el servidor. Mostrando visitas guardadas."
+                else -> error.mensajeUsuario
             }
         }
     }

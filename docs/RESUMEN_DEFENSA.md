@@ -132,7 +132,7 @@ Dónde está cada requisito en el código y por qué se hizo así. Las rutas de 
   - Repositorios: Visita con DAO en memoria, Equipo, Auth, Clima.
   - Además: sesión, interceptor, `AppException`, validaciones y permisos por perfil.
 - **Cobertura (JaCoCo, tarea `coberturaUnitaria`, `app/build.gradle.kts:144`):**
-  - 98,9 % de líneas y 79,1 % de ramas en la lógica.
+  - 98,9 % de líneas y 79,3 % de ramas en la lógica.
   - Solo se excluyen las pantallas Compose, el código generado y las clases que únicamente
     construyen Room o Retrofit.
   - Sin exclusiones da 28,3 % (`-PcoberturaCompleta`). Conviene decirlo si preguntan: las pantallas

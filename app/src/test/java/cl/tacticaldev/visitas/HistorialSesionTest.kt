@@ -113,4 +113,33 @@ class HistorialSesionTest {
 
         assertTrue(vm.todas.value.isNotEmpty())
     }
+
+    @Test
+    fun `actualizar sin sesion no pide nada y con sesion vuelve a descargar`() {
+        val vm = crear()
+
+        vm.actualizar()
+        coVerify(exactly = 0) { visitaRepo.refrescar() }
+
+        sesion.value = supervisor        // 1 descarga al iniciar sesión
+        vm.actualizar()                  // 1 descarga al abrir o deslizar
+        coVerify(exactly = 2) { visitaRepo.refrescar() }
+        assertEquals(false, vm.actualizando.value)
+    }
+
+    @Test
+    fun `mientras descarga marca actualizando y no repite la descarga`() {
+        val vm = crear()
+        sesion.value = supervisor
+        val espera = kotlinx.coroutines.CompletableDeferred<Unit>()
+        coEvery { visitaRepo.refrescar() } coAnswers { espera.await() }
+
+        vm.actualizar()
+        assertEquals(true, vm.actualizando.value)
+        vm.actualizar()
+        espera.complete(Unit)
+
+        assertEquals(false, vm.actualizando.value)
+        coVerify(exactly = 2) { visitaRepo.refrescar() }
+    }
 }
