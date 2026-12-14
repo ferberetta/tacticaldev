@@ -26,6 +26,12 @@ public class UsuarioRequest {
     @NotNull
     private Rol rol;
 
+    @Size(max = 150)
+    private String preguntaSeguridad;
+
+    @Size(max = 100)
+    private String respuestaSeguridad;
+
     public String getNombre() { return nombre; }
     public void setNombre(String nombre) { this.nombre = nombre; }
 
@@ -40,4 +46,8 @@ public class UsuarioRequest {
 
     public Rol getRol() { return rol; }
     public void setRol(Rol rol) { this.rol = rol; }
+    public String getPreguntaSeguridad() { return preguntaSeguridad; }
+    public void setPreguntaSeguridad(String preguntaSeguridad) { this.preguntaSeguridad = preguntaSeguridad; }
+    public String getRespuestaSeguridad() { return respuestaSeguridad; }
+    public void setRespuestaSeguridad(String respuestaSeguridad) { this.respuestaSeguridad = respuestaSeguridad; }
 }

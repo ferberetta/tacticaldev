@@ -17,6 +17,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Kitchen
+import androidx.compose.material.icons.filled.Store
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -49,6 +52,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cl.tacticaldev.visitas.model.Equipo
+import cl.tacticaldev.visitas.ui.components.CampoFormulario
+import cl.tacticaldev.visitas.ui.components.CampoSeleccion
+import cl.tacticaldev.visitas.viewmodel.EquipoFormState
 import cl.tacticaldev.visitas.viewmodel.EquipoViewModel
 
 // Pantalla principal de Equipos (pantalla 02 del diseño).
@@ -68,8 +74,7 @@ fun EquiposScreen(
     val textoBusqueda by viewModel.textoBusqueda.collectAsState()
     val filtroActual by viewModel.filtroActual.collectAsState()
     
-    var showDialog by remember { mutableStateOf(false) }
-    var equipoAEditar by remember { mutableStateOf<Equipo?>(null) }
+    val formulario by viewModel.formulario.collectAsState()
 
     // Scaffold nos entrega "padding" para que el contenido no quede
     // debajo de la barra de estado del celular.
@@ -91,8 +96,7 @@ fun EquiposScreen(
         },
         floatingActionButton = {
             FloatingActionButton(onClick = {
-                equipoAEditar = null
-                showDialog = true
+                viewModel.abrirFormulario(null)
             }) {
                 Icon(Icons.Default.Add, contentDescription = "Agregar Equipo")
             }
@@ -168,118 +172,69 @@ fun EquiposScreen(
                     TarjetaEquipo(
                         equipo = equipo,
                         onClick = {
-                            equipoAEditar = equipo
-                            showDialog = true
+                            viewModel.abrirFormulario(equipo)
                         }
                     )
                 }
             }
         }
         
-        if (showDialog) {
+        if (formulario.abierto) {
             EquipoDialog(
-                equipoInicial = equipoAEditar,
-                onDismiss = { showDialog = false },
-                onConfirm = { nombre, ubicacion, estado ->
-                    if (equipoAEditar == null) {
-                        viewModel.crearEquipo(nombre, ubicacion, estado)
-                    } else {
-                        viewModel.actualizarEquipo(equipoAEditar!!.copy(nombre = nombre, ubicacion = ubicacion, estado = estado))
-                    }
-                    showDialog = false
-                },
-                onDelete = {
-                    equipoAEditar?.let {
-                        viewModel.eliminarEquipo(it.id)
-                    }
-                    showDialog = false
-                }
+                formulario = formulario,
+                estados = viewModel.estadosPosibles,
+                onNombre = viewModel::cambiarNombreForm,
+                onUbicacion = viewModel::cambiarUbicacionForm,
+                onEstado = viewModel::cambiarEstadoForm,
+                onDismiss = viewModel::cerrarFormulario,
+                onConfirm = { viewModel.guardarFormulario() },
+                onDelete = viewModel::eliminarDesdeFormulario
             )
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+// Diálogo de crear/editar equipo. Solo dibuja el estado del formulario
+// del ViewModel; cada campo muestra su ícono y su mensaje de error.
 @Composable
 fun EquipoDialog(
-    equipoInicial: Equipo?,
+    formulario: EquipoFormState,
+    estados: List<String>,
+    onNombre: (String) -> Unit,
+    onUbicacion: (String) -> Unit,
+    onEstado: (String) -> Unit,
     onDismiss: () -> Unit,
-    onConfirm: (nombre: String, ubicacion: String, estado: String) -> Unit,
+    onConfirm: () -> Unit,
     onDelete: () -> Unit
 ) {
-    var nombre by remember { mutableStateOf(equipoInicial?.nombre ?: "") }
-    var ubicacion by remember { mutableStateOf(equipoInicial?.ubicacion ?: "") }
-    var estado by remember { mutableStateOf(equipoInicial?.estado ?: "") }
-    var menuEstado by remember { mutableStateOf(false) }
-
-    val estados = listOf("Operativo", "Con falla", "Sin conexión")
-    val esValido = nombre.isNotBlank() && ubicacion.isNotBlank() && estado.isNotBlank()
-
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(text = if (equipoInicial == null) "Nuevo Equipo" else "Editar Equipo")
+            Text(text = if (!formulario.esEdicion) "Nuevo Equipo" else "Editar Equipo")
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = nombre,
-                    onValueChange = { nombre = it },
-                    label = { Text("Nombre") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                CampoFormulario(formulario.nombre, onNombre, "Nombre", Icons.Default.Kitchen, formulario.errorNombre)
+                CampoFormulario(formulario.ubicacion, onUbicacion, "Ubicación", Icons.Default.Store, formulario.errorUbicacion)
+                CampoSeleccion(
+                    etiqueta = "Estado",
+                    icono = Icons.Default.Check,
+                    opciones = estados,
+                    seleccionada = formulario.estado.takeIf { it.isNotBlank() },
+                    texto = { it },
+                    onSeleccion = onEstado,
+                    error = formulario.errorEstado
                 )
-
-                OutlinedTextField(
-                    value = ubicacion,
-                    onValueChange = { ubicacion = it },
-                    label = { Text("Ubicación") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                ExposedDropdownMenuBox(
-                    expanded = menuEstado,
-                    onExpandedChange = { menuEstado = it }
-                ) {
-                    OutlinedTextField(
-                        value = estado,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Estado") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = menuEstado) },
-                        modifier = Modifier
-                            .menuAnchor(type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                            .fillMaxWidth()
-                    )
-                    ExposedDropdownMenu(
-                        expanded = menuEstado,
-                        onDismissRequest = { menuEstado = false }
-                    ) {
-                        estados.forEach { opcion ->
-                            DropdownMenuItem(
-                                text = { Text(opcion) },
-                                onClick = {
-                                    estado = opcion
-                                    menuEstado = false
-                                }
-                            )
-                        }
-                    }
-                }
             }
         },
         confirmButton = {
-            Button(
-                onClick = { onConfirm(nombre, ubicacion, estado) },
-                enabled = esValido
-            ) {
+            Button(onClick = onConfirm) {
                 Text("Guardar")
             }
         },
         dismissButton = {
             Row {
-                if (equipoInicial != null) {
+                if (formulario.esEdicion) {
                     TextButton(
                         onClick = onDelete,
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)

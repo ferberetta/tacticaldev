@@ -1,6 +1,8 @@
 package cl.tacticaldev.visitas
 
+import cl.tacticaldev.visitas.viewmodel.NuevaVisitaViewModel
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -24,7 +26,7 @@ class NuevaVisitaViewModelTest {
 
     @Test
     fun `formulario completo es valido`() {
-        viewModel.cambiarEquipo("Equipo 1")
+        viewModel.cambiarEquipo(cl.tacticaldev.visitas.model.Equipo(id = 1, nombre = "Equipo 1", ubicacion = "Local", estado = "Operativo"))
         viewModel.cambiarEstado("Operativo")
         viewModel.cambiarProcedencia("Lugar test")
         viewModel.cambiarCargo("Técnico")
@@ -46,5 +48,47 @@ class NuevaVisitaViewModelTest {
     fun `cambiarRut permite k y numeros y pasa a mayusculas limitando a 9`() {
         viewModel.cambiarRut("12345670k2")
         assertEquals("12345670K", viewModel.state.value.rut)
+    }
+
+    @Test
+    fun `al guardar vacio cada campo muestra su error`() {
+        viewModel.guardar()
+
+        with(viewModel.state.value) {
+            assertEquals("Selecciona un equipo", errorEquipo)
+            assertEquals("Selecciona el estado", errorEstado)
+            assertEquals("Escribe la procedencia del lugar", errorProcedencia)
+            assertEquals("Ingresa el teléfono de contacto", errorTelefono)
+            assertEquals("Selecciona el cargo", errorCargo)
+            assertEquals("Ingresa tu RUT", errorRut)
+            assertEquals("Escribe al menos 5 caracteres", errorObservaciones)
+        }
+    }
+
+    @Test
+    fun `antes de guardar no se muestran errores`() {
+        with(viewModel.state.value) {
+            assertNull(errorEquipo)
+            assertNull(errorTelefono)
+            assertNull(errorRut)
+        }
+    }
+
+    @Test
+    fun `telefono incompleto y rut invalido tienen su propio mensaje`() {
+        viewModel.cambiarTelefono("1234")
+        viewModel.cambiarRut("123456786")
+        viewModel.guardar()
+
+        assertEquals("Debe tener 9 dígitos", viewModel.state.value.errorTelefono)
+        assertEquals("RUT no válido", viewModel.state.value.errorRut)
+    }
+
+    @Test
+    fun `elegir equipo guarda su id y nombre`() {
+        viewModel.cambiarEquipo(cl.tacticaldev.visitas.model.Equipo(id = 7, nombre = "Vitrina", ubicacion = "L", estado = "Operativo"))
+
+        assertEquals(7, viewModel.state.value.equipoId)
+        assertEquals("Vitrina", viewModel.state.value.equipo)
     }
 }

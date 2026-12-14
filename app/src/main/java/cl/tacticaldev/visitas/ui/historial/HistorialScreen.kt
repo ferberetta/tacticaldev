@@ -169,7 +169,7 @@ fun HistorialScreen(
                 ) {
                     items(
                         lista,
-                        key = { it.visita.id }
+                        key = { it.clave }
                     ) { item ->
                         TarjetaVisita(
                             item = item,
@@ -326,9 +326,14 @@ fun TarjetaVisita(
 
                     Spacer(Modifier.height(6.dp))
 
-                    EtiquetaEstado(
-                        sincronizada = item.visita.sincronizada
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        EtiquetaEstado(
+                            sincronizada = item.visita.sincronizada
+                        )
+                        if (item.pendienteEnvio) {
+                            EtiquetaSinEnviar()
+                        }
+                    }
                 }
             }
         }
@@ -385,6 +390,25 @@ fun EtiquetaEstado(sincronizada: Boolean) {
             fontSize = 12.sp,
             color = Color.Black
         )
+    }
+}
+
+// Indica que la visita se guardó sin conexión y aún no llega al servidor.
+@Composable
+fun EtiquetaSinEnviar() {
+    Row(
+        modifier = Modifier
+            .background(Color(0xFFE0E0E0), RoundedCornerShape(50))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier
+                .size(8.dp)
+                .background(Color(0xFF757575), CircleShape)
+        )
+        Spacer(Modifier.width(6.dp))
+        Text("Sin enviar", fontSize = 12.sp, color = Color.Black)
     }
 }
 

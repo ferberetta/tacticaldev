@@ -1,0 +1,83 @@
+# Backend completo de TacticalDEV: MySQL + 3 microservicios.
+# Uso: copiar .env.example a .env, completar las claves y ejecutar
+#   docker compose up -d --build
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Define MYSQL_ROOT_PASSWORD en .env}
+      MYSQL_USER: ${DB_USER:?Define DB_USER en .env}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
+      TZ: America/Santiago
+    # Sin "ports": MySQL solo es accesible dentro de la red interna de Docker,
+    # nunca desde internet.
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./mysql-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks: [backend]
+
+  ms-usuarios:
+    build: ./microservicios/ms-usuarios
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      PORT: 8083
+      DB_URL: jdbc:mysql://mysql:3306/usuariosdb?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env}
+      ADMIN_RUT: ${ADMIN_RUT:-111111111}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Define ADMIN_PASSWORD en .env}
+      JAVA_OPTS: -Xms128m -Xmx256m
+    ports:
+      - "8083:8083"
+    networks: [backend]
+
+  ms-equipos:
+    build: ./microservicios/ms-equipos
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      PORT: 8081
+      DB_URL: jdbc:mysql://mysql:3306/equiposdb?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env}
+      JAVA_OPTS: -Xms128m -Xmx256m
+    ports:
+      - "8081:8081"
+    networks: [backend]
+
+  ms-visitas:
+    build: ./microservicios/ms-visitas
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      PORT: 8082
+      DB_URL: jdbc:mysql://mysql:3306/visitasdb?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env}
+      JAVA_OPTS: -Xms128m -Xmx256m
+    ports:
+      - "8082:8082"
+    networks: [backend]
+
+volumes:
+  mysql-data:
+
+networks:
+  backend:

@@ -33,6 +33,14 @@ public class Usuario {
     @Column(nullable = false)
     private Boolean activo = true;
 
+    // Pregunta de seguridad para recuperar la contrasena.
+    @Column(length = 150)
+    private String preguntaSeguridad;
+
+    // La respuesta se guarda con BCrypt (hash con sal), nunca en texto plano.
+    @Column
+    private String respuestaSeguridad;
+
     @Column(nullable = false)
     private LocalDateTime fechaCreacion = LocalDateTime.now();
 
@@ -109,5 +117,21 @@ public class Usuario {
 
     public void setFechaCreacion(LocalDateTime fechaCreacion) {
         this.fechaCreacion = fechaCreacion;
+    }
+
+    public String getPreguntaSeguridad() {
+        return preguntaSeguridad;
+    }
+
+    public void setPreguntaSeguridad(String preguntaSeguridad) {
+        this.preguntaSeguridad = preguntaSeguridad;
+    }
+
+    public String getRespuestaSeguridad() {
+        return respuestaSeguridad;
+    }
+
+    public void setRespuestaSeguridad(String respuestaSeguridad) {
+        this.respuestaSeguridad = respuestaSeguridad;
     }
 }

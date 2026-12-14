@@ -3,13 +3,42 @@ package cl.tacticaldev.visitas.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cl.tacticaldev.visitas.model.Equipo
+import cl.tacticaldev.visitas.model.Usuario
 import cl.tacticaldev.visitas.repository.EquipoRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import cl.tacticaldev.visitas.data.error.AppException
+import cl.tacticaldev.visitas.util.Validador
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
-// ViewModel de equipos: obtiene la lista desde el servidor y la filtra en memoria.
-class EquipoViewModel(private val repository: EquipoRepository) : ViewModel() {
+// Formulario de crear/editar equipo. La validación vive aquí, no en el diálogo.
+data class EquipoFormState(
+    val abierto: Boolean = false,
+    val equipoId: Int? = null,
+    val nombre: String = "",
+    val ubicacion: String = "",
+    val estado: String = "",
+    val intento: Boolean = false
+) {
+    val esEdicion get() = equipoId != null
+
+    val errorNombre get() = if (intento) Validador.requerido(nombre, "Ingresa el nombre del equipo") else null
+    val errorUbicacion get() = if (intento) Validador.requerido(ubicacion, "Ingresa la ubicación") else null
+    val errorEstado get() = if (intento && estado.isBlank()) "Selecciona el estado" else null
+
+    val esValido get() = nombre.isNotBlank() && ubicacion.isNotBlank() && estado.isNotBlank()
+}
+
+// ViewModel de equipos: obtiene la lista desde el servidor (o desde Room
+// sin conexión) y la filtra en memoria.
+class EquipoViewModel(
+    private val repository: EquipoRepository,
+    // null = sin control de sesión (carga al iniciar). Con sesión, carga al
+    // iniciarla, porque el backend exige el token.
+    private val sesion: StateFlow<Usuario?>? = null
+) : ViewModel() {
 
     private var listaCompleta: List<Equipo> = emptyList()
 
@@ -25,8 +54,62 @@ class EquipoViewModel(private val repository: EquipoRepository) : ViewModel() {
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error
 
+    private val _formulario = MutableStateFlow(EquipoFormState())
+    val formulario: StateFlow<EquipoFormState> = _formulario.asStateFlow()
+
+    val estadosPosibles = listOf("Operativo", "Con falla", "Sin conexión")
+
     init {
-        cargarEquipos()
+        if (sesion == null) {
+            cargarEquipos()
+        } else {
+            viewModelScope.launch {
+                sesion.collect { usuario ->
+                    if (usuario != null) cargarEquipos() else {
+                        listaCompleta = emptyList()
+                        aplicarFiltros()
+                    }
+                }
+            }
+        }
+    }
+
+    fun abrirFormulario(equipo: Equipo?) {
+        _formulario.value = EquipoFormState(
+            abierto = true,
+            equipoId = equipo?.id,
+            nombre = equipo?.nombre.orEmpty(),
+            ubicacion = equipo?.ubicacion.orEmpty(),
+            estado = equipo?.estado.orEmpty()
+        )
+    }
+
+    fun cerrarFormulario() {
+        _formulario.value = EquipoFormState()
+    }
+
+    fun cambiarNombreForm(v: String) = _formulario.update { it.copy(nombre = v) }
+    fun cambiarUbicacionForm(v: String) = _formulario.update { it.copy(ubicacion = v) }
+    fun cambiarEstadoForm(v: String) = _formulario.update { it.copy(estado = v) }
+
+    // Valida y, si está todo bien, crea o actualiza. Devuelve si se envió.
+    fun guardarFormulario(): Boolean {
+        _formulario.update { it.copy(intento = true) }
+        val f = _formulario.value
+        if (!f.esValido) return false
+        val id = f.equipoId
+        if (id == null) {
+            crearEquipo(f.nombre.trim(), f.ubicacion.trim(), f.estado)
+        } else {
+            actualizarEquipo(Equipo(id = id, nombre = f.nombre.trim(), ubicacion = f.ubicacion.trim(), estado = f.estado))
+        }
+        cerrarFormulario()
+        return true
+    }
+
+    fun eliminarDesdeFormulario() {
+        _formulario.value.equipoId?.let { eliminarEquipo(it) }
+        cerrarFormulario()
     }
 
     fun cambiarBusqueda(nuevoTexto: String) {
@@ -44,21 +127,15 @@ class EquipoViewModel(private val repository: EquipoRepository) : ViewModel() {
             try {
                 _error.value = null
                 listaCompleta = repository.obtenerTodos()
-                if (listaCompleta.isEmpty()) {
-                    listaCompleta = listOf(
-                        Equipo(id = 1, nombre = "Refrigeradores", ubicacion = "Sin asignar", estado = "Operativo"),
-                        Equipo(id = 2, nombre = "Conservadoras", ubicacion = "Sin asignar", estado = "Operativo")
-                    )
-                }
-                aplicarFiltros()
             } catch (e: Exception) {
-                listaCompleta = listOf(
-                    Equipo(id = 1, nombre = "Refrigeradores", ubicacion = "Sin asignar", estado = "Operativo"),
-                    Equipo(id = 2, nombre = "Conservadoras", ubicacion = "Sin asignar", estado = "Operativo")
-                )
-                _error.value = "Sin conexión al servidor. Mostrando equipos por defecto."
-                aplicarFiltros()
+                // Sin conexión: se usa la copia guardada en Room.
+                listaCompleta = runCatching { repository.obtenerGuardados() }.getOrDefault(emptyList())
+                _error.value = if (listaCompleta.isEmpty())
+                    "Sin conexión y sin equipos guardados en el teléfono."
+                else
+                    "Sin conexión. Mostrando equipos guardados."
             }
+            aplicarFiltros()
         }
     }
 
@@ -70,7 +147,7 @@ class EquipoViewModel(private val repository: EquipoRepository) : ViewModel() {
                 listaCompleta = repository.obtenerTodos()
                 aplicarFiltros()
             } catch (e: Exception) {
-                _error.value = "No se pudo conectar con el servidor"
+                _error.value = AppException.desde(e).mensajeUsuario
             }
         }
     }
@@ -83,7 +160,7 @@ class EquipoViewModel(private val repository: EquipoRepository) : ViewModel() {
                 listaCompleta = repository.obtenerTodos()
                 aplicarFiltros()
             } catch (e: Exception) {
-                _error.value = "No se pudo conectar con el servidor"
+                _error.value = AppException.desde(e).mensajeUsuario
             }
         }
     }
@@ -96,7 +173,7 @@ class EquipoViewModel(private val repository: EquipoRepository) : ViewModel() {
                 listaCompleta = repository.obtenerTodos()
                 aplicarFiltros()
             } catch (e: Exception) {
-                _error.value = "No se pudo conectar con el servidor"
+                _error.value = AppException.desde(e).mensajeUsuario
             }
         }
     }

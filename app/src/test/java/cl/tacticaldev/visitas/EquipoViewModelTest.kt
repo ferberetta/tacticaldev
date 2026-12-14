@@ -11,6 +11,10 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
+import cl.tacticaldev.visitas.model.Usuario
+import cl.tacticaldev.visitas.model.perfil.PerfilUsuario
+import kotlinx.coroutines.flow.MutableStateFlow
+import java.io.IOException
 
 class EquipoViewModelTest {
 
@@ -37,22 +41,33 @@ class EquipoViewModelTest {
     }
 
     @Test
-    fun `si el servidor devuelve lista vacia muestra los equipos por defecto`() {
+    fun `si el servidor devuelve lista vacia la lista queda vacia sin equipos inventados`() {
         val viewModel = crearViewModel(emptyList())
 
-        assertEquals(2, viewModel.equipos.value.size)
-        assertEquals("Refrigeradores", viewModel.equipos.value[0].nombre)
-        assertEquals("Conservadoras", viewModel.equipos.value[1].nombre)
+        assertEquals(emptyList<Equipo>(), viewModel.equipos.value)
+        assertNull(viewModel.error.value)
     }
 
     @Test
-    fun `si falla la carga muestra error y equipos por defecto`() {
-        coEvery { repo.obtenerTodos() } throws RuntimeException("sin red")
+    fun `sin conexion usa los equipos guardados en Room`() {
+        coEvery { repo.obtenerTodos() } throws IOException("sin red")
+        coEvery { repo.obtenerGuardados() } returns listOf(freezer)
 
         val viewModel = EquipoViewModel(repo)
 
-        assertNotNull(viewModel.error.value)
-        assertEquals(2, viewModel.equipos.value.size)
+        assertEquals(listOf(freezer), viewModel.equipos.value)
+        assertEquals("Sin conexión. Mostrando equipos guardados.", viewModel.error.value)
+    }
+
+    @Test
+    fun `sin conexion y sin cache avisa que no hay equipos`() {
+        coEvery { repo.obtenerTodos() } throws IOException("sin red")
+        coEvery { repo.obtenerGuardados() } returns emptyList()
+
+        val viewModel = EquipoViewModel(repo)
+
+        assertEquals(emptyList<Equipo>(), viewModel.equipos.value)
+        assertEquals("Sin conexión y sin equipos guardados en el teléfono.", viewModel.error.value)
     }
 
     @Test
@@ -130,11 +145,11 @@ class EquipoViewModelTest {
     @Test
     fun `crear equipo con error de servidor muestra mensaje`() {
         val viewModel = crearViewModel()
-        coEvery { repo.crear(any()) } throws RuntimeException("falla")
+        coEvery { repo.crear(any()) } throws IOException("falla")
 
         viewModel.crearEquipo("Freezer D", "Local Sur", "Operativo")
 
-        assertEquals("No se pudo conectar con el servidor", viewModel.error.value)
+        assertEquals("No se pudo conectar con el servidor. Revisa tu conexión.", viewModel.error.value)
     }
 
     @Test
@@ -153,11 +168,11 @@ class EquipoViewModelTest {
     @Test
     fun `actualizar equipo con error de servidor muestra mensaje`() {
         val viewModel = crearViewModel()
-        coEvery { repo.actualizar(any()) } throws RuntimeException("falla")
+        coEvery { repo.actualizar(any()) } throws IOException("falla")
 
         viewModel.actualizarEquipo(freezer)
 
-        assertEquals("No se pudo conectar con el servidor", viewModel.error.value)
+        assertEquals("No se pudo conectar con el servidor. Revisa tu conexión.", viewModel.error.value)
     }
 
     @Test
@@ -175,21 +190,93 @@ class EquipoViewModelTest {
     @Test
     fun `eliminar equipo con error de servidor muestra mensaje`() {
         val viewModel = crearViewModel()
-        coEvery { repo.eliminar(any()) } throws RuntimeException("falla")
+        coEvery { repo.eliminar(any()) } throws IOException("falla")
 
         viewModel.eliminarEquipo(1)
 
-        assertEquals("No se pudo conectar con el servidor", viewModel.error.value)
+        assertEquals("No se pudo conectar con el servidor. Revisa tu conexión.", viewModel.error.value)
     }
 
     @Test
     fun `limpiar error borra el mensaje`() {
         val viewModel = crearViewModel()
-        coEvery { repo.eliminar(any()) } throws RuntimeException("falla")
+        coEvery { repo.eliminar(any()) } throws IOException("falla")
         viewModel.eliminarEquipo(1)
 
         viewModel.limpiarError()
 
         assertNull(viewModel.error.value)
+    }
+
+    // ---------- Formulario ----------
+
+    @Test
+    fun `formulario nuevo valida cada campo`() {
+        val viewModel = crearViewModel()
+        viewModel.abrirFormulario(null)
+
+        assertEquals(false, viewModel.guardarFormulario())
+
+        with(viewModel.formulario.value) {
+            assertEquals(true, abierto)
+            assertEquals("Ingresa el nombre del equipo", errorNombre)
+            assertEquals("Ingresa la ubicación", errorUbicacion)
+            assertEquals("Selecciona el estado", errorEstado)
+        }
+    }
+
+    @Test
+    fun `formulario nuevo crea el equipo y se cierra`() {
+        coEvery { repo.crear(any()) } returns freezer
+        val viewModel = crearViewModel()
+        viewModel.abrirFormulario(null)
+        viewModel.cambiarNombreForm(" Freezer D ")
+        viewModel.cambiarUbicacionForm("Local Sur")
+        viewModel.cambiarEstadoForm("Operativo")
+
+        assertEquals(true, viewModel.guardarFormulario())
+
+        coVerify { repo.crear(Equipo(nombre = "Freezer D", ubicacion = "Local Sur", estado = "Operativo")) }
+        assertEquals(false, viewModel.formulario.value.abierto)
+    }
+
+    @Test
+    fun `formulario de edicion parte con los datos y actualiza`() {
+        coEvery { repo.actualizar(any()) } returns freezer
+        val viewModel = crearViewModel()
+        viewModel.abrirFormulario(freezer)
+        assertEquals(true, viewModel.formulario.value.esEdicion)
+        assertEquals("Freezer A", viewModel.formulario.value.nombre)
+
+        viewModel.cambiarEstadoForm("Con falla")
+        viewModel.guardarFormulario()
+
+        coVerify { repo.actualizar(freezer.copy(estado = "Con falla")) }
+    }
+
+    @Test
+    fun `eliminar desde el formulario usa el id del equipo`() {
+        coEvery { repo.eliminar(1) } returns Unit
+        val viewModel = crearViewModel()
+        viewModel.abrirFormulario(freezer)
+
+        viewModel.eliminarDesdeFormulario()
+
+        coVerify { repo.eliminar(1) }
+        assertEquals(false, viewModel.formulario.value.abierto)
+    }
+
+    @Test
+    fun `con sesion carga al iniciar sesion y vacia al cerrarla`() {
+        val sesion = MutableStateFlow<Usuario?>(null)
+        coEvery { repo.obtenerTodos() } returns listOf(freezer)
+        val viewModel = EquipoViewModel(repo, sesion)
+        assertEquals(emptyList<Equipo>(), viewModel.equipos.value)
+
+        sesion.value = Usuario(rut = "1", perfil = PerfilUsuario.Supervisor)
+        assertEquals(listOf(freezer), viewModel.equipos.value)
+
+        sesion.value = null
+        assertEquals(emptyList<Equipo>(), viewModel.equipos.value)
     }
 }

@@ -28,7 +28,9 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.Devices
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PostAdd
 import androidx.compose.material.icons.filled.Warning
@@ -54,8 +56,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import cl.tacticaldev.visitas.Usuario
-import cl.tacticaldev.visitas.formatearRut
+import cl.tacticaldev.visitas.model.Usuario
+import cl.tacticaldev.visitas.util.formatearRut
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,9 +69,14 @@ fun HomeScreen(
     onVerEquipos: () -> Unit,
     onVerHistorial: () -> Unit,
     onGestionarUsuarios: () -> Unit,
+    onVerPerfil: () -> Unit,
     onCerrarSesion: () -> Unit
 ) {
-    val esAdministrador = usuario?.cargo == "Administrador"
+    // Qué se muestra depende de los permisos del perfil, no de comparar textos.
+    val perfil = usuario?.perfil
+    val puedeGestionarEquipos = perfil?.puedeGestionarEquipos == true
+    val puedeGestionarUsuarios = perfil?.puedeGestionarUsuarios == true
+    val veTodoElHistorial = perfil?.puedeVerTodoElHistorial == true
 
     var animarEntrada by remember {
         mutableStateOf(false)
@@ -157,7 +164,7 @@ fun HomeScreen(
 
                         Column(modifier = Modifier.weight(1f)) {
                             val nombreMostrar =
-                                usuario?.nombre?.takeIf { it.isNotBlank() } ?: "Usuario"
+                                usuario?.nombreCompleto?.takeIf { it.isNotBlank() } ?: "Usuario"
 
                             Text(
                                 text = "Hola $nombreMostrar",
@@ -297,12 +304,12 @@ fun HomeScreen(
                         }
 
                         // EQUIPOS CON FALLA
-                        // Solo el administrador puede abrir gestión de equipos.
+                        // Solo Administrador y Supervisor abren la gestión de equipos.
                         Card(
                             modifier = Modifier
                                 .weight(1f)
                                 .clickable(
-                                    enabled = esAdministrador
+                                    enabled = puedeGestionarEquipos
                                 ) {
                                     onVerEquipos()
                                 },
@@ -387,8 +394,8 @@ fun HomeScreen(
                         destacado = true
                     )
 
-                    // SOLO ADMINISTRADOR PUEDE GESTIONAR EQUIPOS
-                    if (esAdministrador) {
+                    // ADMINISTRADOR Y SUPERVISOR GESTIONAN EQUIPOS
+                    if (puedeGestionarEquipos) {
                         AccesoCard(
                             titulo = "Equipos",
                             subtitulo = "Consultar y gestionar el catálogo de equipos",
@@ -397,23 +404,34 @@ fun HomeScreen(
                         )
                     }
 
-                    // TODOS LOS PERFILES PUEDEN CONSULTAR HISTORIAL
+                    // TODOS CONSULTAN HISTORIAL: COMPLETO O SOLO EL PROPIO
                     AccesoCard(
                         titulo = "Historial de visitas",
-                        subtitulo = "Ver revisiones anteriores y estado de sincronización",
+                        subtitulo = if (veTodoElHistorial)
+                            "Ver todas las revisiones y su estado"
+                        else
+                            "Ver tus revisiones y su estado de sincronización",
                         icono = Icons.Default.History,
                         onClick = onVerHistorial
                     )
 
                     // SOLO ADMINISTRADOR PUEDE GESTIONAR USUARIOS
-                    if (esAdministrador) {
+                    if (puedeGestionarUsuarios) {
                         AccesoCard(
                             titulo = "Gestión de usuarios",
-                            subtitulo = "Registrar técnicos y vendedores",
-                            icono = Icons.Default.Person,
+                            subtitulo = "Registrar supervisores, técnicos y vendedores",
+                            icono = Icons.Default.Group,
                             onClick = onGestionarUsuarios
                         )
                     }
+
+                    // TODOS EDITAN SU PERFIL
+                    AccesoCard(
+                        titulo = "Mi perfil",
+                        subtitulo = "Editar tus datos, contraseña y pregunta de seguridad",
+                        icono = Icons.Default.ManageAccounts,
+                        onClick = onVerPerfil
+                    )
                 }
             }
         }

@@ -1,5 +1,6 @@
 package cl.tacticaldev.visitas
 
+import cl.tacticaldev.visitas.viewmodel.AuthState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -9,52 +10,32 @@ import org.junit.Test
 class AuthStateTest {
 
     @Test
-    fun `modo login valido solo con rut y password`() {
-        val state = AuthState(
-            modoRegistro = false,
-            rut = "123456785",
-            password = "123"
-        )
+    fun `login valido con rut y password`() {
+        val state = AuthState(rut = "123456785", password = "123", intento = true)
         assertTrue(state.esValido)
         assertNull(state.errorRut)
         assertNull(state.errorPassword)
     }
 
     @Test
-    fun `modo registro invalido si faltan campos`() {
-        val state = AuthState(
-            modoRegistro = true,
-            rut = "123456785",
-            password = "password123",
-            confirmar = "password123",
-            nombre = "", // falta
-            cargo = "Técnico",
-            intento = true
-        )
+    fun `sin intento no muestra errores`() {
+        val state = AuthState()
+        assertNull(state.errorRut)
+        assertNull(state.errorPassword)
         assertFalse(state.esValido)
-        assertEquals("Ingresa tu nombre", state.errorNombre)
     }
 
     @Test
-    fun `modo registro password corto`() {
-        val state = AuthState(
-            modoRegistro = true,
-            password = "123",
-            intento = true
-        )
-        assertFalse(state.esValido)
-        assertEquals("Mínimo 6 caracteres", state.errorPassword)
+    fun `rut vacio y password vacia muestran error`() {
+        val state = AuthState(intento = true)
+        assertEquals("Ingresa tu RUT", state.errorRut)
+        assertEquals("Ingresa tu contraseña", state.errorPassword)
     }
 
     @Test
-    fun `modo registro confirmacion distinta`() {
-        val state = AuthState(
-            modoRegistro = true,
-            password = "password123",
-            confirmar = "password321",
-            intento = true
-        )
+    fun `rut invalido muestra error`() {
+        val state = AuthState(rut = "123456786", password = "x", intento = true)
+        assertEquals("RUT no válido", state.errorRut)
         assertFalse(state.esValido)
-        assertEquals("Las contraseñas no coinciden", state.errorConfirmar)
     }
 }

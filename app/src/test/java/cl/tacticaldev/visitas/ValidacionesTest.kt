@@ -1,5 +1,7 @@
 package cl.tacticaldev.visitas
 
+import cl.tacticaldev.visitas.util.formatearRut
+import cl.tacticaldev.visitas.util.rutValido
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

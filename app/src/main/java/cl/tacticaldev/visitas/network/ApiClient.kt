@@ -1,5 +1,6 @@
 package cl.tacticaldev.visitas.network
 
+import cl.tacticaldev.visitas.BuildConfig
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -7,16 +8,42 @@ import java.util.concurrent.TimeUnit
 
 object ApiClient {
 
-    private const val URL_EQUIPOS = "https://ms-equipos-jqhr.onrender.com/"
-    private const val URL_VISITAS = "https://ms-visitas.onrender.com/"
+    // Las URL propias vienen de BuildConfig (ver app/build.gradle.kts):
+    // se cambian desde local.properties o gradle.properties sin tocar código.
+    private val URL_EQUIPOS = BuildConfig.URL_EQUIPOS
+    private val URL_VISITAS = BuildConfig.URL_VISITAS
+    private val URL_USUARIOS = BuildConfig.URL_USUARIOS
     private const val URL_CLIMA = "https://api.open-meteo.com/"
-    private const val URL_USUARIOS = "https://ms-usuarios-5u1j.onrender.com/"
 
-    private val okHttpClient = OkHttpClient.Builder()
-        .connectTimeout(60, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
-        .writeTimeout(60, TimeUnit.SECONDS)
-        .build()
+    // Se configura una vez al iniciar la app (MainActivity) con la sesión.
+    @Volatile
+    private var proveedorToken: () -> String? = { null }
+
+    @Volatile
+    private var alVencerSesion: () -> Unit = {}
+
+    fun configurar(token: () -> String?, alVencer: () -> Unit) {
+        proveedorToken = token
+        alVencerSesion = alVencer
+    }
+
+    // Cliente para los microservicios propios: lleva el token de sesión.
+    private val okHttpClient by lazy {
+        OkHttpClient.Builder()
+            .addInterceptor(AuthInterceptor({ proveedorToken() }, { alVencerSesion() }))
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
+            .build()
+    }
+
+    // Cliente para la API externa del clima: sin token.
+    private val okHttpExterno by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(15, TimeUnit.SECONDS)
+            .build()
+    }
 
     val equiposApi: EquiposApi by lazy {
         Retrofit.Builder()
@@ -39,7 +66,7 @@ object ApiClient {
     val climaApi: ClimaApi by lazy {
         Retrofit.Builder()
             .baseUrl(URL_CLIMA)
-            .client(okHttpClient)
+            .client(okHttpExterno)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(ClimaApi::class.java)
