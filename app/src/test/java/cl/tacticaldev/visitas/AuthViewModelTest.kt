@@ -1,12 +1,17 @@
 package cl.tacticaldev.visitas
 
-import io.mockk.every
+import cl.tacticaldev.visitas.data.error.AppException
+import cl.tacticaldev.visitas.model.Usuario
+import cl.tacticaldev.visitas.model.perfil.PerfilUsuario
+import cl.tacticaldev.visitas.repository.AuthRepository
+import cl.tacticaldev.visitas.viewmodel.AuthViewModel
+import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -25,65 +30,50 @@ class AuthViewModelTest {
     }
 
     @Test
-    fun `enviar registro correcto llama al repositorio`() {
-        every { repo.registrar(any(), any(), any(), any()) } returns true
+    fun `login correcto devuelve usuario y limpia el rut`() {
+        coEvery { repo.iniciarSesion("123456785", "pass") } returns
+                Usuario(rut = "123456785", perfil = PerfilUsuario.Tecnico)
 
-        viewModel.cambiarModo() // a registro
-        viewModel.cambiarRut("123456785")
-        viewModel.cambiarNombre("Juan")
-        viewModel.cambiarCargo("Técnico")
-        viewModel.cambiarPassword("pass123")
-        viewModel.cambiarConfirmar("pass123")
-
+        viewModel.cambiarRut("12.345.678-5")
+        viewModel.cambiarPassword("pass")
         viewModel.enviar()
 
-        val state = viewModel.state.value
-        assertNotNull(state.usuario)
-        assertEquals("123456785", state.usuario?.rut)
-        assertNull(state.mensaje)
+        assertNotNull(viewModel.state.value.usuario)
+        assertNull(viewModel.state.value.mensaje)
+        assertFalse(viewModel.state.value.cargando)
     }
 
     @Test
-    fun `enviar registro repetido muestra error`() {
-        every { repo.registrar(any(), any(), any(), any()) } returns false
-
-        viewModel.cambiarModo() // a registro
-        viewModel.cambiarRut("123456785")
-        viewModel.cambiarNombre("Juan")
-        viewModel.cambiarCargo("Técnico")
-        viewModel.cambiarPassword("pass123")
-        viewModel.cambiarConfirmar("pass123")
-
-        viewModel.enviar()
-
-        val state = viewModel.state.value
-        assertNull(state.usuario)
-        assertEquals("Ese RUT ya tiene una cuenta", state.mensaje)
-    }
-
-    @Test
-    fun `enviar login correcto devuelve usuario`() {
-        every { repo.iniciarSesion("123456785", "pass") } returns Usuario("123456785", "Técnico")
+    fun `credenciales incorrectas muestran mensaje propio`() {
+        coEvery { repo.iniciarSesion(any(), any()) } throws AppException.NoAutorizado("Credenciales incorrectas")
 
         viewModel.cambiarRut("123456785")
         viewModel.cambiarPassword("pass")
         viewModel.enviar()
 
-        val state = viewModel.state.value
-        assertNotNull(state.usuario)
-        assertNull(state.mensaje)
+        assertNull(viewModel.state.value.usuario)
+        assertEquals("RUT o contraseña incorrectos", viewModel.state.value.mensaje)
     }
 
     @Test
-    fun `enviar login incorrecto muestra error`() {
-        every { repo.iniciarSesion("123456785", "pass") } returns null
+    fun `sin conexion o cuenta desactivada muestran el mensaje del error`() {
+        coEvery { repo.iniciarSesion(any(), any()) } throws AppException.SinConexion()
 
         viewModel.cambiarRut("123456785")
         viewModel.cambiarPassword("pass")
         viewModel.enviar()
+        assertEquals("No se pudo conectar con el servidor. Revisa tu conexión.", viewModel.state.value.mensaje)
 
-        val state = viewModel.state.value
-        assertNull(state.usuario)
-        assertEquals("RUT o contraseña incorrectos", state.mensaje)
+        coEvery { repo.iniciarSesion(any(), any()) } throws AppException.AccesoDenegado("La cuenta está desactivada")
+        viewModel.enviar()
+        assertEquals("La cuenta está desactivada", viewModel.state.value.mensaje)
+    }
+
+    @Test
+    fun `formulario invalido no llama al repositorio`() {
+        viewModel.enviar()
+
+        coVerify(exactly = 0) { repo.iniciarSesion(any(), any()) }
+        assertEquals("Ingresa tu RUT", viewModel.state.value.errorRut)
     }
 }

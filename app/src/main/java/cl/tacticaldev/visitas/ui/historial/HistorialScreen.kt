@@ -28,7 +28,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -41,6 +43,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -77,6 +80,13 @@ fun HistorialScreen(
 ) {
     val filtro by viewModel.filtro.collectAsState()
     val lista by viewModel.visitasFiltradas.collectAsState()
+    val actualizando by viewModel.actualizando.collectAsState()
+
+    // Cada vez que se abre el historial se piden al servidor las visitas
+    // nuevas (por ejemplo, las que registró un técnico desde otro teléfono).
+    LaunchedEffect(Unit) {
+        viewModel.actualizar()
+    }
 
     Scaffold(
         topBar = {
@@ -138,46 +148,53 @@ fun HistorialScreen(
                 }
             }
 
-            if (lista.isEmpty()) {
-                var visibleVacio by remember {
-                    mutableStateOf(false)
-                }
+            // Deslizar hacia abajo vuelve a descargar el historial.
+            PullToRefreshBox(
+                isRefreshing = actualizando,
+                onRefresh = { viewModel.actualizar() },
+                modifier = Modifier.fillMaxSize()
+            ) {
+                if (lista.isEmpty()) {
+                    var visibleVacio by remember {
+                        mutableStateOf(false)
+                    }
 
-                LaunchedEffect(Unit) {
-                    visibleVacio = true
-                }
+                    LaunchedEffect(Unit) {
+                        visibleVacio = true
+                    }
 
-                val alfaVacio by animateFloatAsState(
-                    targetValue = if (visibleVacio) 1f else 0f,
-                    animationSpec = tween(400),
-                    label = "alfaVacio"
-                )
-
-                Box(
-                    Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        "Aún no hay visitas",
-                        modifier = Modifier.alpha(alfaVacio)
+                    val alfaVacio by animateFloatAsState(
+                        targetValue = if (visibleVacio) 1f else 0f,
+                        animationSpec = tween(400),
+                        label = "alfaVacio"
                     )
-                }
-            } else {
-                LazyColumn(
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(
-                        lista,
-                        key = { it.visita.id }
-                    ) { item ->
-                        TarjetaVisita(
-                            item = item,
-                            onClick = {
-                                onVisitaClick(item)
-                            },
-                            modifier = Modifier.animateItem()
+
+                    Box(
+                        Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "Aún no hay visitas",
+                            modifier = Modifier.alpha(alfaVacio)
                         )
+                    }
+                } else {
+                    LazyColumn(
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(
+                            lista,
+                            key = { it.clave }
+                        ) { item ->
+                            TarjetaVisita(
+                                item = item,
+                                onClick = {
+                                    onVisitaClick(item)
+                                },
+                                modifier = Modifier.animateItem()
+                            )
+                        }
                     }
                 }
             }
@@ -326,9 +343,14 @@ fun TarjetaVisita(
 
                     Spacer(Modifier.height(6.dp))
 
-                    EtiquetaEstado(
-                        sincronizada = item.visita.sincronizada
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        EtiquetaEstado(
+                            sincronizada = item.visita.sincronizada
+                        )
+                        if (item.pendienteEnvio) {
+                            EtiquetaSinEnviar()
+                        }
+                    }
                 }
             }
         }
@@ -385,6 +407,25 @@ fun EtiquetaEstado(sincronizada: Boolean) {
             fontSize = 12.sp,
             color = Color.Black
         )
+    }
+}
+
+// Indica que la visita se guardó sin conexión y aún no llega al servidor.
+@Composable
+fun EtiquetaSinEnviar() {
+    Row(
+        modifier = Modifier
+            .background(Color(0xFFE0E0E0), RoundedCornerShape(50))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier
+                .size(8.dp)
+                .background(Color(0xFF757575), CircleShape)
+        )
+        Spacer(Modifier.width(6.dp))
+        Text("Sin enviar", fontSize = 12.sp, color = Color.Black)
     }
 }
 

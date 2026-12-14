@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -63,14 +64,17 @@ fun DetalleVisitaScreen(
     onCargarTemperatura: (Double?, Double?) -> Unit = { _, _ -> },
     onVolver: () -> Unit = {},
     onCompletar: () -> Unit = {},
-    onEliminar: () -> Unit = {}
+    onEliminar: () -> Unit = {},
+    // Permisos del perfil del usuario (los valida también el backend).
+    puedeCompletar: Boolean = true,
+    puedeEliminar: Boolean = true
 ) {
     val visita = item.visita
     val context = LocalContext.current
 
     var showDeleteDialog by remember { mutableStateOf(false) }
 
-    LaunchedEffect(visita.id) {
+    LaunchedEffect(item.clave) {
         onCargarTemperatura(visita.latitud, visita.longitud)
     }
 
@@ -157,13 +161,30 @@ fun DetalleVisitaScreen(
 
             Text(item.puntoVenta, fontSize = 16.sp)
 
-            EtiquetaEstado(sincronizada = visita.sincronizada)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                EtiquetaEstado(sincronizada = visita.sincronizada)
+                if (item.pendienteEnvio) {
+                    EtiquetaSinEnviar()
+                }
+            }
 
             DatoDetalle("Fecha y hora", visita.fecha)
             DatoDetalle("Técnico", visita.tecnico)
             DatoDetalle(
                 "Registrado por",
                 visita.usuarioRegistro?.takeIf { it.isNotBlank() } ?: "No disponible"
+            )
+            DatoDetalle(
+                "Estado del equipo",
+                visita.estadoEquipo?.takeIf { it.isNotBlank() } ?: "No registrado"
+            )
+            DatoDetalle(
+                "Procedencia",
+                visita.procedencia?.takeIf { it.isNotBlank() } ?: "No registrada"
+            )
+            DatoDetalle(
+                "Teléfono de contacto",
+                visita.telefono?.takeIf { it.isNotBlank() } ?: "No registrado"
             )
             DatoDetalle("Observaciones", visita.observaciones)
 
@@ -279,7 +300,7 @@ fun DetalleVisitaScreen(
 
             Spacer(Modifier.height(16.dp))
 
-            if (!visita.sincronizada) {
+            if (!visita.sincronizada && puedeCompletar) {
                 Button(
                     onClick = onCompletar,
                     modifier = Modifier.fillMaxWidth()
@@ -288,7 +309,7 @@ fun DetalleVisitaScreen(
                 }
             }
 
-            Button(
+            if (puedeEliminar) Button(
                 onClick = { showDeleteDialog = true },
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(
@@ -336,7 +357,10 @@ fun DetalleVisitaPreview() {
                     sincronizada = true,
                     rutaFoto = null,
                     latitud = -33.4901,
-                    longitud = -70.7336
+                    longitud = -70.7336,
+                    estadoEquipo = "Operativo",
+                    procedencia = "Almacén Don Pepe",
+                    telefono = "912345678"
                 ),
                 equipoNombre = "Vitrina Freezer A-102",
                 puntoVenta = "Minimarket Maipú"

@@ -1,4 +1,4 @@
-﻿package cl.tacticaldev.visitas.dto
+package cl.tacticaldev.visitas.dto
 
 data class LoginRequest(
     val rut: String,

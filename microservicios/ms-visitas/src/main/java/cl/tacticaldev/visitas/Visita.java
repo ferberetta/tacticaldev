@@ -1,5 +1,6 @@
 package cl.tacticaldev.visitas;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -22,6 +23,25 @@ public class Visita {
     private String rutaFoto;
     private Double latitud;
     private Double longitud;
+
+    // Usuario de la app que registro la visita (nombre y RUT).
+    private String usuarioRegistro;
+
+    private String usuarioRegistroId;
+
+    // Estado del equipo observado en la visita: Operativo, Con falla, Sin conexion.
+    private String estadoEquipo;
+
+    // Lugar o local desde donde se registra la visita.
+    private String procedencia;
+
+    // Telefono de contacto del lugar visitado.
+    private String telefono;
+
+    // Identificador generado por la app (UUID). Permite reenviar una visita
+    // creada sin conexion sin que quede duplicada.
+    @Column(unique = true, length = 64)
+    private String clienteId;
 
     public Visita() {
     }
@@ -108,5 +128,53 @@ public class Visita {
 
     public void setLongitud(Double longitud) {
         this.longitud = longitud;
+    }
+
+    public String getUsuarioRegistro() {
+        return usuarioRegistro;
+    }
+
+    public void setUsuarioRegistro(String usuarioRegistro) {
+        this.usuarioRegistro = usuarioRegistro;
+    }
+
+    public String getUsuarioRegistroId() {
+        return usuarioRegistroId;
+    }
+
+    public void setUsuarioRegistroId(String usuarioRegistroId) {
+        this.usuarioRegistroId = usuarioRegistroId;
+    }
+
+    public String getEstadoEquipo() {
+        return estadoEquipo;
+    }
+
+    public void setEstadoEquipo(String estadoEquipo) {
+        this.estadoEquipo = estadoEquipo;
+    }
+
+    public String getProcedencia() {
+        return procedencia;
+    }
+
+    public void setProcedencia(String procedencia) {
+        this.procedencia = procedencia;
+    }
+
+    public String getTelefono() {
+        return telefono;
+    }
+
+    public void setTelefono(String telefono) {
+        this.telefono = telefono;
+    }
+
+    public String getClienteId() {
+        return clienteId;
+    }
+
+    public void setClienteId(String clienteId) {
+        this.clienteId = clienteId;
     }
 }
